@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -596,7 +595,6 @@ footer {
     <div class="audio-player reveal">
       <p>Una canción para ti ♡</p>
       <audio id="backgroundMusic" controls preload="metadata">
-        <source src="./assets/musica.mp3" type="audio/mpeg">
         Tu navegador no puede reproducir este audio.
       </audio>
     </div>
@@ -626,15 +624,18 @@ footer {
 </footer>
 
 <script>
+
 /* INICIAR LA PÁGINA */
 function iniciarPagina() {
   document.getElementById("intro").classList.add("hide");
 
   const musica = document.getElementById("backgroundMusic");
 
-  // El navegador permite iniciar el audio después de una interacción.
-  // El audio queda disponible en el reproductor para darle Play.
-  musica.play().catch(() => {});
+  if (musica.src) {
+    musica.play().catch(() => {
+      console.log("Pulsa Play para reproducir la música.");
+    });
+  }
 }
 
 /* ANIMACIONES AL DESPLAZARSE */
@@ -653,42 +654,56 @@ document.querySelectorAll(".reveal").forEach(element => {
   observer.observe(element);
 });
 
-/* DETECTAR AUTOMÁTICAMENTE LAS 6 FOTOGRAFÍAS */
+/* =====================================
+   DETECTOR AUTOMÁTICO DE FOTOGRAFÍAS
+   Busca en la raíz y en la carpeta assets
+===================================== */
+
 const extensiones = ["jpg", "jpeg", "png", "webp"];
 
-function buscarImagen(numero) {
+function comprobarImagen(ruta) {
   return new Promise(resolve => {
-    let indice = 0;
+    const imagen = new Image();
 
-    function probarSiguiente() {
-      if (indice >= extensiones.length) {
-        resolve(null);
-        return;
-      }
+    imagen.onload = () => resolve(ruta);
+    imagen.onerror = () => resolve(null);
 
-      const ruta = `./assets/foto${numero}.${extensiones[indice]}`;
-      const imagen = new Image();
-
-      imagen.onload = () => resolve(ruta);
-
-      imagen.onerror = () => {
-        indice++;
-        probarSiguiente();
-      };
-
-      imagen.src = ruta;
-    }
-
-    probarSiguiente();
+    imagen.src = ruta;
   });
 }
 
+async function buscarImagen(numero) {
+
+  const ubicaciones = [
+    `./foto${numero}`,
+    `./assets/foto${numero}`
+  ];
+
+  for (const ubicacion of ubicaciones) {
+
+    for (const extension of extensiones) {
+
+      const ruta = `${ubicacion}.${extension}`;
+      const resultado = await comprobarImagen(ruta);
+
+      if (resultado) {
+        return resultado;
+      }
+    }
+  }
+
+  return null;
+}
+
 async function cargarFotografias() {
+
   for (let numero = 1; numero <= 6; numero++) {
+
     const espacio = document.getElementById(`slot${numero}`);
     const ruta = await buscarImagen(numero);
 
     if (ruta) {
+
       espacio.classList.remove("empty");
       espacio.innerHTML = "";
 
@@ -702,17 +717,70 @@ async function cargarFotografias() {
 
       espacio.appendChild(imagen);
       espacio.appendChild(texto);
+
+      console.log(`Fotografía ${numero} encontrada: ${ruta}`);
+
     } else {
+
       espacio.innerHTML = `
         <span>0${numero}</span>
         <small>Espacio para un recuerdo</small>
       `;
+
+      console.log(`No se encontró foto${numero}`);
     }
   }
 }
 
+/* =====================================
+   DETECTOR AUTOMÁTICO DE MÚSICA
+   Busca musica.mp3 en raíz y en assets
+===================================== */
+
+function cargarMusica() {
+
+  const musica = document.getElementById("backgroundMusic");
+
+  const rutas = [
+    "./musica.mp3",
+    "./assets/musica.mp3"
+  ];
+
+  let indice = 0;
+
+  function probarMusica() {
+
+    if (indice >= rutas.length) {
+      console.error("No se encontró musica.mp3");
+      return;
+    }
+
+    const ruta = rutas[indice];
+
+    musica.onerror = function() {
+      console.log(`No se pudo cargar: ${ruta}`);
+
+      indice++;
+      probarMusica();
+    };
+
+    musica.oncanplay = function() {
+      console.log(`Música encontrada: ${ruta}`);
+      musica.onerror = null;
+    };
+
+    musica.src = ruta;
+    musica.load();
+  }
+
+  probarMusica();
+}
+
+/* EJECUTAR LOS DETECTORES */
 cargarFotografias();
+cargarMusica();
+
 </script>
 
 </body>
-</html>
+  </html>
